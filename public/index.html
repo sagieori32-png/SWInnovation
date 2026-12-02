@@ -114,9 +114,12 @@ body.editing .editlink{background:var(--honey);border-color:var(--honey);color:#
 
 /* ===== מספרים ===== */
 .stats{display:grid;gap:2rem;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
-.stat b{display:block;font-family:var(--head);font-weight:800;font-size:3.4rem;line-height:1;color:var(--honey)}
-.stat u{display:block;text-decoration:none;font-family:var(--head);font-weight:600;font-size:1.15rem;margin-top:.5rem}
-.stat>span{display:block;color:rgba(255,255,255,.75);font-size:1rem;margin-top:.3rem}
+.stat b{display:block;font-family:var(--head);font-weight:800;font-size:clamp(3.6rem,6.2vw,5.2rem);line-height:1;color:var(--honey);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.stat u{display:block;text-decoration:none;font-family:var(--head);font-weight:600;font-size:1.3rem;margin-top:.9rem;padding-top:.85rem;position:relative}
+/* קו הדגשה שנמתח מתחת למספר */
+.stat u::before{content:"";position:absolute;top:0;inset-inline-start:0;width:0;height:3px;border-radius:3px;background:linear-gradient(90deg,var(--honey),rgba(224,163,63,.2));transition:width .9s cubic-bezier(.2,.7,.2,1);transition-delay:calc(var(--d,0s) + .45s)}
+.stat.in u::before{width:52px}
+.stat>span{display:block;color:rgba(255,255,255,.75);font-size:1.04rem;margin-top:.45rem}
 .stat b span,.stat u span{display:inline;font:inherit;color:inherit;margin:0}
 
 /* ===== קבוצות ===== */
@@ -237,7 +240,7 @@ body.editing .hero-edit{display:inline-block}
 .masthead.scrolled{box-shadow:0 6px 24px rgba(18,50,75,.08);background:rgba(255,255,255,.98)}
 .masthead .wrap,.brand img{transition:min-height .3s,height .3s}
 .masthead.scrolled .wrap{min-height:72px}.masthead.scrolled .brand img{height:54px}
-.stat b span{display:inline-block;transform:scale(.6);opacity:0;transition:transform .8s cubic-bezier(.2,.9,.3,1.2),opacity .5s}
+.stat b span{display:inline-block;transform:translateY(10px) scale(.92);opacity:0;transition:transform .8s cubic-bezier(.2,.9,.3,1.2),opacity .5s}
 .stat.in b span{transform:none;opacity:1}
 .year-tabs button{transition:background .25s,color .25s,transform .25s}
 .year-tabs button:hover{transform:translateY(-2px)}
@@ -482,8 +485,17 @@ body.editing .vmeta,body.editing .vstage-meta{cursor:pointer;outline:2px dashed 
 
 /* — פס המספרים — */
 .sect.deep{background:linear-gradient(135deg,#235A88 0%,var(--deep) 55%,#16405F 100%)}
-.stats{gap:1.2rem}
-.stat{position:relative;padding:.2rem 1.4rem}
+.stats{gap:1.2rem;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.stat{position:relative;padding:.2rem 1.4rem;transition:transform .45s cubic-bezier(.2,.7,.2,1)}
+.stat:hover{transform:translateY(-4px)}
+.stat:hover u::before{width:84px}
+/* גלגול הספרות */
+.roll{display:inline-flex;align-items:flex-start;line-height:1;vertical-align:top}
+.rcol{display:inline-block;height:1em;overflow:hidden;vertical-align:top}
+.rstrip{display:block;transform:translateY(0)}
+.roll.go .rstrip{transform:translateY(calc(var(--i) * -1em));transition:transform 1.25s cubic-bezier(.16,.86,.28,1);transition-delay:calc(var(--k) * .11s)}
+.rstrip i{display:block;height:1em;line-height:1;font-style:normal}
+.rfix{display:inline-block}
 .stat+.stat::before{content:"";position:absolute;inset-block:.4rem;inset-inline-start:0;width:1px;
   background:linear-gradient(to bottom,rgba(255,255,255,0),rgba(255,255,255,.22),rgba(255,255,255,0))}
 @media(max-width:700px){.stat+.stat::before{display:none}}
@@ -1414,11 +1426,27 @@ function initMotion(){
   els.forEach(el=>{ el.classList.add('rv'); const sib=[...el.parentElement.children].filter(c=>c.classList.contains('rv')); const idx=sib.indexOf(el); el.style.setProperty('--d',(Math.min(idx,8)*0.09)+'s'); revealIO.observe(el); });
 }
 function countUp(stat){
-  const b0=stat.querySelector('b'); if(!b0) return; const b=b0.querySelector('[data-key]')||b0; const raw=b.textContent.trim(); const n=parseInt(raw.replace(/[^\d]/g,''),10); if(!n||b.dataset.done) return; b.dataset.done='1';
-  const suffix=raw.replace(/^[\d,.]+/,''); const t0=performance.now(), dur=1100;
-  const step=now=>{ const p=Math.min(1,(now-t0)/dur); const e=1-Math.pow(1-p,3); b.textContent=Math.round(n*e)+suffix; if(p<1) requestAnimationFrame(step); };
-  requestAnimationFrame(step);
+  const b0=stat.querySelector('b'); if(!b0) return;
+  const b=b0.querySelector('[data-key]')||b0;
+  if(b.dataset.done) return;
+  const raw=b.textContent.trim();
+  if(!/\d/.test(raw)){ b.dataset.done='1'; return; }
+  b.dataset.done='1';
+  if(editing || motionOff()) return;          /* בעריכה או במצב ללא תנועה — מספר רגיל */
+  const CYCLES=2;                              /* כמה סיבובים מלאים לפני העצירה */
+  let strip=''; for(let c=0;c<=CYCLES;c++) for(let d=0;d<10;d++) strip+='<i>'+d+'</i>';
+  let html='<span class="sr-only">'+esc(raw)+'</span><span class="roll" aria-hidden="true">', k=0;
+  for(const ch of raw){
+    if(/\d/.test(ch)){
+      html+='<span class="rcol" style="--i:'+(CYCLES*10+(+ch))+';--k:'+(k++)+'"><span class="rstrip">'+strip+'</span></span>';
+    } else { html+='<span class="rfix">'+esc(ch)+'</span>'; }
+  }
+  b.innerHTML=html+'</span>';
+  const roll=b.querySelector('.roll');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>roll.classList.add('go')));
+  setTimeout(()=>{ if(b.querySelector('.roll')) b.textContent=raw; }, 1700);
 }
+
 window.addEventListener('scroll',()=>{ document.querySelector('.masthead').classList.toggle('scrolled', window.scrollY>24); },{passive:true});
 
 /* ===================== עמודים ===================== */
@@ -1674,7 +1702,7 @@ function renderFooter(){
     <div class="fbottom">
       <span>${T('footer_copy','© אֹופֶק — האוניברסיטה העברית ומכון חרוב')}</span>
       <a href="#" data-page="accessibility">${T('footer_a11y','הצהרת נגישות')}</a>
-      <a href="#" id="adminLink">${U('כניסה לעריכה')}</a><span style="opacity:.55;font-size:.8rem;margin-inline-start:1rem">${U('גרסה')} 59</span>
+      <a href="#" id="adminLink">${U('כניסה לעריכה')}</a><span style="opacity:.55;font-size:.8rem;margin-inline-start:1rem">${U('גרסה')} 60</span>
     </div>
   </div>`;
 }
