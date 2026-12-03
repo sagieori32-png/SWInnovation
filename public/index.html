@@ -496,6 +496,9 @@ body.editing .vmeta,body.editing .vstage-meta{cursor:pointer;outline:2px dashed 
 .roll.go .rstrip{transform:translateY(calc(var(--i) * -1em));transition:transform 1.25s cubic-bezier(.16,.86,.28,1);transition-delay:calc(var(--k) * .11s)}
 .rstrip i{display:block;height:1em;line-height:1;font-style:normal}
 .rfix{display:inline-block}
+.stat u,.stat>span{transition:opacity .22s ease}
+.stat.swap u,.stat.swap>span{opacity:0}
+.stat>span{min-height:3.3em}
 .stat+.stat::before{content:"";position:absolute;inset-block:.4rem;inset-inline-start:0;width:1px;
   background:linear-gradient(to bottom,rgba(255,255,255,0),rgba(255,255,255,.22),rgba(255,255,255,0))}
 @media(max-width:700px){.stat+.stat::before{display:none}}
@@ -1415,6 +1418,73 @@ applyA11y();
 
 /* ===================== תנועה ===================== */
 let revealIO=null;
+
+/* ===== סטים מתחלפים של מספרים =====
+   כל נתון נספר מהתוכן עצמו, כך שהוא לעולם לא מתיישן. */
+let statsIO=null, statFace=0, statBase=null;
+function statSets(){
+  const E = lang==='en';
+  const G = DATA.groups || {};
+  const cnt = y => ((G[y]||[]).length);
+  const years = [['25','תשפ"ה','2024–25'],['26','תשפ"ו','2025–26'],['27','תשפ"ז','2026–27']].filter(y=>cnt(y[0])>0);
+  const total = years.reduce((s,y)=>s+cnt(y[0]),0);
+  const team  = (DATA.team||[]).length;
+  const V = DATA.videos||{}; const vids = (V.featured?1:0) + ((V.list||[]).length);
+  const impl  = Object.keys(DATA.impl||{}).reduce((s,k)=>s+((DATA.impl[k]||[]).length),0);
+  const when = i => i===0 ? (E?'The pilot year':'שנת הפיילוט')
+             : i===years.length-1 ? (E?'The current year':'השנה הנוכחית')
+             : (E?'The second year':'השנה השנייה');
+  const sets=[];
+  if(years.length>=2 && years.length<=3){
+    const f = years.map((y,i)=>({n:String(cnt(y[0])), u:(E?'Groups in ':'קבוצות ב')+(E?y[2]:y[1]), s:when(i)}));
+    f.push({n:String(total), u:E?'Groups in all':'סך הכול קבוצות',
+            s:years.map(y=>(E?y[2]:y[1])+' ('+cnt(y[0])+')').join(' · ')});
+    if(f.length===4) sets.push(f);
+  }
+  const third=[];
+  if(team) third.push({n:String(team), u:E?'On the team':'אנשי צוות', s:E?'Faculty, research and administration':'סגל, מחקר ומנהלה'});
+  if(impl) third.push({n:String(impl), u:E?'Models in the field':'יישומים בשטח', s:E?'Grown out of the groups':'שצמחו מתוך הקבוצות'});
+  if(vids) third.push({n:String(vids), u:E?'Films':'סרטונים', s:E?'From the centre and from the field':'מהמרכז ומהשטח'});
+  if(years.length) third.push({n:String(years.length), u:E?'Years of work':'שנות פעילות', s:years.map(y=>E?y[2]:y[1]).join(' · ')});
+  if(third.length===4) sets.push(third);
+  return sets;
+}
+function statFacesRead(box){
+  return [...box.querySelectorAll('.stat')].map(st=>{
+    const g = sel => { const e=st.querySelector(sel); const x=e&&(e.querySelector('[data-key]')||e); return x?x.textContent:''; };
+    return {n:g('b'), u:g('u'), s:g(':scope>span')};
+  });
+}
+function statFacesPaint(box, faces){
+  [...box.querySelectorAll('.stat')].forEach((st,i)=>{
+    const f=faces[i]; if(!f) return;
+    const put = (sel,v) => { const e=st.querySelector(sel); if(!e) return null;
+      const x=e.querySelector('[data-key]')||e; x.textContent=v; return x; };
+    const nb=put('b', f.n); if(nb){ nb.dataset.val=f.n; delete nb.dataset.done; }
+    st.classList.add('swap');
+    setTimeout(()=>{ put('u', f.u); put(':scope>span', f.s||''); st.classList.remove('swap'); }, 210);
+    countUp(st);
+  });
+}
+/* מתחלף כשהשורה יוצאת מהמסך וחוזרת אליו — בגלילה למטה ובגלילה למעלה */
+function statsRotate(){
+  if(statsIO){ statsIO.disconnect(); statsIO=null; }
+  statFace=0; statBase=null;
+  const box=document.querySelector('.stats'); if(!box) return;
+  if(editing || motionOff() || !('IntersectionObserver' in window)) return;
+  const sets=statSets(); if(!sets.length) return;
+  statBase=statFacesRead(box);        /* נקרא לפני כל גלגול, כשה-DOM עדיין נקי */
+  let inView=false, seen=false;
+  statsIO=new IntersectionObserver(es=>{ es.forEach(e=>{
+    if(e.isIntersecting && !inView){
+      inView=true;
+      if(!seen){ seen=true; return; }                 /* המעבר הראשון מציג את הערכים שנכתבו במערכת הניהול */
+      statFace=(statFace+1)%(sets.length+1);
+      statFacesPaint(box, statFace===0 ? statBase : sets[statFace-1]);
+    } else if(!e.isIntersecting && inView){ inView=false; }
+  }); },{threshold:.3});
+  statsIO.observe(box);
+}
 function initMotion(){
   const main=document.getElementById('main');
   main.style.animation='none'; void main.offsetWidth; main.style.animation='';
@@ -1423,13 +1493,15 @@ function initMotion(){
   if(reduce || !('IntersectionObserver' in window)){ els.forEach(el=>el.classList.add('rv','in')); return; }
   if(revealIO) revealIO.disconnect();
   revealIO=new IntersectionObserver((entries)=>{ entries.forEach(en=>{ if(en.isIntersecting){ en.target.classList.add('in'); if(en.target.classList.contains('stat')) countUp(en.target); revealIO.unobserve(en.target); } }); },{threshold:.12,rootMargin:'0px 0px -6% 0px'});
+  statsRotate();
   els.forEach(el=>{ el.classList.add('rv'); const sib=[...el.parentElement.children].filter(c=>c.classList.contains('rv')); const idx=sib.indexOf(el); el.style.setProperty('--d',(Math.min(idx,8)*0.09)+'s'); revealIO.observe(el); });
 }
 function countUp(stat){
   const b0=stat.querySelector('b'); if(!b0) return;
   const b=b0.querySelector('[data-key]')||b0;
   if(b.dataset.done) return;
-  const raw=b.textContent.trim();
+  const raw=(b.dataset.val!==undefined ? b.dataset.val : b.textContent.trim());
+  b.dataset.val=raw;
   if(!/\d/.test(raw)){ b.dataset.done='1'; return; }
   b.dataset.done='1';
   if(editing || motionOff()) return;          /* בעריכה או במצב ללא תנועה — מספר רגיל */
@@ -1702,7 +1774,7 @@ function renderFooter(){
     <div class="fbottom">
       <span>${T('footer_copy','© אֹופֶק — האוניברסיטה העברית ומכון חרוב')}</span>
       <a href="#" data-page="accessibility">${T('footer_a11y','הצהרת נגישות')}</a>
-      <a href="#" id="adminLink">${U('כניסה לעריכה')}</a><span style="opacity:.55;font-size:.8rem;margin-inline-start:1rem">${U('גרסה')} 60</span>
+      <a href="#" id="adminLink">${U('כניסה לעריכה')}</a><span style="opacity:.55;font-size:.8rem;margin-inline-start:1rem">${U('גרסה')} 61</span>
     </div>
   </div>`;
 }
