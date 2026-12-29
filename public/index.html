@@ -827,6 +827,25 @@ function applyVideoTitles(){
   });
 }
 applyVideoTitles();
+/* הגרסאות באנגלית, לפי הסרטון העברי שהן מחליפות.
+   ממלא רק מזהה ריק, כך שעריכה ידנית גוברת. */
+const VIDEO_EN = {
+  "qy8kIUYuP3E":"gScoIGYSGbo",
+  "LuITEl1zqcM":"3-NQFjr_wwA",
+  "SYSsLTUfVss":"f3VdOVJ7-uY",
+  "eITA_Oe1bxY":"wxbAJ6XOemQ",
+  "TA9G8HXZ4Ko":"nNY-cm8S_lU",
+  "x5xyFL3wXxg":"lDYmmZp_g2g"
+};
+function applyVideoEn(){
+  const V=DATA.videos||{};
+  [].concat(V.featured?[V.featured]:[], V.list||[]).forEach(v=>{
+    if(!v || !v.id || !VIDEO_EN[v.id]) return;
+    v.en = v.en || {};
+    if(!String(v.en.id||'').trim()) v.en.id = VIDEO_EN[v.id];
+  });
+}
+applyVideoEn();
 /* אנשי צוות שהוסרו — מסונן גם מהתוכן השמור בענן */
 const TEAM_REMOVED = ['noy','neria'];
 function applyTeamRemovals(){
@@ -945,14 +964,19 @@ function ytCheck(img){ if(img.naturalWidth && img.naturalWidth<=120) ytFallback(
 /* כתובות הממוזערות נשארות נקיות — פרמטרים מיותרים שברו את הטעינה */
 const ytSrc = u => u;
 const ytAuto = (id,which) => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/${which}.jpg`;
-const ytThumb = (v,big) => v.thumb || ytAuto(v.id, big?'maxresdefault':'hqdefault');
+/* לכל סרטון יכול להיות מזהה נפרד לאנגלית. אין כזה — מנגנים את העברי. */
+const enVid  = v => (v && v.en && String(v.en.id||'').trim()) ? String(v.en.id).trim() : '';
+const vid    = v => (lang==='en' && enVid(v)) ? enVid(v) : (v ? v.id : '');
+/* תמונת המחשה ידנית שייכת לסרטון שלה בלבד, אחרת היא תוצג מעל סרטון אחר */
+const vthumb = v => ((lang==='en' && enVid(v)) ? (v.en.thumb||'') : (v.thumb||''));
+const ytThumb = (v,big) => vthumb(v) || ytAuto(vid(v), big?'maxresdefault':'hqdefault');
 const ytEmbed  = id => `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&color=white&hl=${lang==='en'?'en':'he'}`;
 function ytFacade(v, i, big){
   const title = L('videos',v,'title');
   const label = (lang==='en'?'Play video':'נגן את הסרטון') + (title?(': '+title):'');
-  return `<button class="yt" data-yt="${esc(v.id)}" aria-label="${esc(label)}">
+  return `<button class="yt" data-yt="${esc(vid(v))}" aria-label="${esc(label)}">
     <img src="${esc(ytSrc(ytThumb(v,big)))}" alt="" data-fb="1" loading="lazy"
-      ${v.thumb?'':`data-ytid="${esc(v.id)}" onerror="ytFallback(this)" onload="ytCheck(this)"`}>
+      ${vthumb(v)?'':`data-ytid="${esc(vid(v))}" onerror="ytFallback(this)" onload="ytCheck(this)"`}>
     <span class="yt-play" aria-hidden="true"><svg viewBox="0 0 68 48" width="100%" height="100%"><path d="M66.5 7.7a8.6 8.6 0 0 0-6-6.1C55.2 0 34 0 34 0S12.8 0 7.5 1.6a8.6 8.6 0 0 0-6 6.1C0 13 0 24 0 24s0 11 1.5 16.3a8.6 8.6 0 0 0 6 6.1C12.8 48 34 48 34 48s21.2 0 26.5-1.6a8.6 8.6 0 0 0 6-6.1C68 35 68 24 68 24s0-11-1.5-16.3z" fill="#E0A33F"/><path d="M27 34V14l18 10z" fill="#12324B"/></svg></span>
   </button>`;
 }
@@ -960,7 +984,7 @@ function ytFacade(v, i, big){
 let VB = {list:[], i:0, opener:null};
 function allVideos(){ const V=DATA.videos||{}; return (V.featured?[V.featured]:[]).concat(V.list||[]); }
 function vboxOpen(id, opener){
-  const list=allVideos(); const i=Math.max(0,list.findIndex(v=>v.id===id));
+  const list=allVideos(); const i=Math.max(0,list.findIndex(v=>vid(v)===id));
   VB={list,i,opener:opener||null};
   const box=document.getElementById('vbox');
   box.hidden=false; document.body.style.overflow='hidden';
@@ -969,7 +993,7 @@ function vboxOpen(id, opener){
 function vboxPaint(){
   const v=VB.list[VB.i]; if(!v) return;
   document.getElementById('vboxStage').innerHTML =
-    `<iframe src="${ytEmbed(v.id)}" title="${esc(L('videos',v,'title')||'YouTube')}" allow="accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture;web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
+    `<iframe src="${ytEmbed(vid(v))}" title="${esc(L('videos',v,'title')||'YouTube')}" allow="accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture;web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
   const ttl=L('videos',v,'title'), dsc=L('videos',v,'desc');
   document.getElementById('vboxCap').innerHTML =
     `<div>${ttl?`<h3>${esc(ttl)}</h3>`:''}${dsc?`<p>${esc(dsc)}</p>`:''}</div>
@@ -1776,7 +1800,7 @@ function renderFooter(){
     <div class="fbottom">
       <span>${T('footer_copy','© אֹופֶק — האוניברסיטה העברית ומכון חרוב')}</span>
       <a href="#" data-page="accessibility">${T('footer_a11y','הצהרת נגישות')}</a>
-      <a href="#" id="adminLink">${U('כניסה לעריכה')}</a><span style="opacity:.55;font-size:.8rem;margin-inline-start:1rem">${U('גרסה')} 63</span>
+      <a href="#" id="adminLink">${U('כניסה לעריכה')}</a><span style="opacity:.55;font-size:.8rem;margin-inline-start:1rem">${U('גרסה')} 64</span>
     </div>
   </div>`;
 }
@@ -1987,7 +2011,7 @@ document.addEventListener('keydown',e=>{ if(e.ctrlKey&&e.shiftKey&&(e.key==='E'|
 /* ===================== הפעלה ===================== */
 render();
 if (FB) {
-  CONTENT_REF().get().then(s=>{ if(s.exists){ applyContent(s.data()); } applyVideoTitles(); applyTeamRemovals(); applyLogoVersion(); applyHeroVersion(); cloudReady=true; cacheHero(); render(); })
+  CONTENT_REF().get().then(s=>{ if(s.exists){ applyContent(s.data()); } applyVideoTitles(); applyVideoEn(); applyTeamRemovals(); applyLogoVersion(); applyHeroVersion(); cloudReady=true; cacheHero(); render(); })
     .catch(e=>{ console.warn('טעינה מהענן נכשלה',e); cloudReady=true; render(); });
   FB.auth.onAuthStateChanged(u=>{ const was=loggedIn; loggedIn=!!u; if(!u){ editing=false; try{sessionStorage.removeItem('ofek_admin')}catch(e){} } if(was!==loggedIn) render(); });
 }
