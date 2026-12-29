@@ -1099,20 +1099,20 @@ function openVideo(i){
   const src = isF ? (DATA.videos.featured||{id:'',title:'',desc:''})
                   : (i==null ? {id:'',title:'',desc:''} : DATA.videos.list[i]);
   panel.innerHTML=`<h3>${i==null?'סרטון חדש':'עריכת סרטון'}</h3>${lang==='en'?'<p style="font-size:.85rem;color:#b06a00;background:#fff3dc;border-radius:8px;padding:.3rem .6rem">עורך את הגרסה האנגלית של הפריט</p>':''}
-  <label>קישור או מזהה של YouTube</label><input id="vy" dir="ltr" placeholder="https://youtu.be/..." value="${esc(src.id)}">
+  <label>קישור או מזהה של YouTube</label><input id="vy" dir="ltr" placeholder="https://youtu.be/..." value="${esc(lang==='en' ? (enVid(src)||src.id||'') : (src.id||''))}">
   <label>כותרת</label><input id="vt" value="${esc(L('videos',src,'title'))}">
   <label>תיאור קצר</label><textarea id="vd">${esc(L('videos',src,'desc'))}</textarea>
   <label>תמונה ממוזערת</label>
   <p style="font-size:.85rem;color:var(--muted);margin:.1rem 0 .5rem">לחצו על אחת מהאפשרויות שיוטיוב מציע, או העלו תמונה משלכם.</p>
   <div class="tpick" id="tpick"></div>
   <label>העלאת תמונה מהמחשב</label><input type="file" id="vth" accept="image/*">
-  <label>או קישור לתמונה</label><input id="vtu" dir="ltr" value="${esc(src.thumb||'')}">
+  <label>או קישור לתמונה</label><input id="vtu" dir="ltr" value="${esc(vthumb(src))}">
   <button type="button" class="cancel" id="vrf" style="width:100%;margin:.5rem 0 .2rem">↻ רענון התמונות מיוטיוב</button>
   <p style="font-size:.82rem;color:var(--muted);margin:0 0 .6rem">לחצו אם החלפתם תמונה ממוזערת ביוטיוב והאתר עדיין מציג את הישנה.</p>
   ${isF?'':'<label><input type="checkbox" id="vf"> להפוך לסרטון המרכזי</label>'}
   <div class="row"><button class="save" id="ps">שמירה</button><button class="cancel" id="pc">ביטול</button></div>`;
   panel.classList.add('open'); document.getElementById('vt').focus();
-  let thumb = src.thumb || '';
+  let thumb = vthumb(src);
   const curId = () => { const r=document.getElementById('vy').value.trim(); const m=r.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([A-Za-z0-9_-]{6,})/); return m?m[1]:r; };
   function paintPicker(){
     const id=curId(); const box=document.getElementById('tpick'); if(!box) return;
@@ -1140,11 +1140,11 @@ function openVideo(i){
     const o={id,title:document.getElementById('vt').value.trim(),desc:document.getElementById('vd').value.trim(),thumb};
     DATA.videos=DATA.videos||{featured:null,list:[]}; DATA.videos.list=DATA.videos.list||[];
     let item;
-    if(isF){ DATA.videos.featured=DATA.videos.featured||{}; item=setL(DATA.videos.featured,o,['title','desc']); }
+    if(isF){ DATA.videos.featured=DATA.videos.featured||{}; item=setL(DATA.videos.featured,o,['title','desc','id','thumb']); }
     else {
       const makeF = document.getElementById('vf') && document.getElementById('vf').checked;
-      if(i==null){ DATA.videos.list.push(setL({},o,['title','desc'])); item=DATA.videos.list[DATA.videos.list.length-1]; }
-      else { item=setL(DATA.videos.list[i],o,['title','desc']); }
+      if(i==null){ DATA.videos.list.push(setL({},o,['title','desc','id','thumb'])); item=DATA.videos.list[DATA.videos.list.length-1]; }
+      else { item=setL(DATA.videos.list[i],o,['title','desc','id','thumb']); }
       if(makeF){ const old=DATA.videos.featured; const k=DATA.videos.list.indexOf(item);
         DATA.videos.list.splice(k,1); if(old) DATA.videos.list.splice(k,0,old); DATA.videos.featured=item; }
     }
@@ -1800,7 +1800,7 @@ function renderFooter(){
     <div class="fbottom">
       <span>${T('footer_copy','© אֹופֶק — האוניברסיטה העברית ומכון חרוב')}</span>
       <a href="#" data-page="accessibility">${T('footer_a11y','הצהרת נגישות')}</a>
-      <a href="#" id="adminLink">${U('כניסה לעריכה')}</a><span style="opacity:.55;font-size:.8rem;margin-inline-start:1rem">${U('גרסה')} 64</span>
+      <a href="#" id="adminLink">${U('כניסה לעריכה')}</a><span style="opacity:.55;font-size:.8rem;margin-inline-start:1rem">${U('גרסה')} 65</span>
     </div>
   </div>`;
 }
