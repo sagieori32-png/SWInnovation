@@ -830,20 +830,24 @@ applyVideoTitles();
 /* הגרסאות באנגלית, לפי הסרטון העברי שהן מחליפות.
    ממלא רק מזהה ריק, כך שעריכה ידנית גוברת. */
 const VIDEO_EN = {
-  "qy8kIUYuP3E":"gScoIGYSGbo",
-  "LuITEl1zqcM":"3-NQFjr_wwA",
-  "SYSsLTUfVss":"f3VdOVJ7-uY",
-  "eITA_Oe1bxY":"wxbAJ6XOemQ",
-  "TA9G8HXZ4Ko":"nNY-cm8S_lU",
-  "x5xyFL3wXxg":"lDYmmZp_g2g"
+  "qy8kIUYuP3E":"3-NQFjr_wwA",
+  "LuITEl1zqcM":"f3VdOVJ7-uY",
+  "SYSsLTUfVss":"wxbAJ6XOemQ",
+  "eITA_Oe1bxY":"nNY-cm8S_lU",
+  "TA9G8HXZ4Ko":"lDYmmZp_g2g",
+  "x5xyFL3wXxg":"lG-CcCY0WP8"
 };
+/* עולה כשהשיוך משתנה — דורס פעם אחת את מה שכבר שמור בענן */
+const VIDEO_EN_V = 2;
 function applyVideoEn(){
   const V=DATA.videos||{};
+  const force = +(V.en_v||0) < VIDEO_EN_V;
   [].concat(V.featured?[V.featured]:[], V.list||[]).forEach(v=>{
     if(!v || !v.id || !VIDEO_EN[v.id]) return;
     v.en = v.en || {};
-    if(!String(v.en.id||'').trim()) v.en.id = VIDEO_EN[v.id];
+    if(force || !String(v.en.id||'').trim()){ v.en.id = VIDEO_EN[v.id]; v.en.thumb=''; }
   });
+  if(force && DATA.videos) DATA.videos.en_v = VIDEO_EN_V;
 }
 applyVideoEn();
 /* אנשי צוות שהוסרו — מסונן גם מהתוכן השמור בענן */
@@ -1800,7 +1804,7 @@ function renderFooter(){
     <div class="fbottom">
       <span>${T('footer_copy','© אֹופֶק — האוניברסיטה העברית ומכון חרוב')}</span>
       <a href="#" data-page="accessibility">${T('footer_a11y','הצהרת נגישות')}</a>
-      <a href="#" id="adminLink">${U('כניסה לעריכה')}</a><span style="opacity:.55;font-size:.8rem;margin-inline-start:1rem">${U('גרסה')} 65</span>
+      <a href="#" id="adminLink">${U('כניסה לעריכה')}</a><span style="opacity:.55;font-size:.8rem;margin-inline-start:1rem">${U('גרסה')} 66</span>
     </div>
   </div>`;
 }
